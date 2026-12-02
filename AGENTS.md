@@ -116,7 +116,12 @@ make && runn run tests/e2e.yml --scopes run:exec
 - Every command in the runbook sets `AWS_ENDPOINT_URL` and dummy credentials, so that it never runs against real AWS. Keep it so when adding a step.
 - The AWS CLI is used only to prepare the resources (`tests/e2e/setup.sh`). Assert the behavior with ecspresso commands.
 - Each command that waits for a deployment takes 10 seconds or more. Add a step only for what needs the real API behavior (requests the service accepts, definitions read back, state transitions). Test argument handling and output formatting in unit tests.
-- The emulator and runn versions are pinned in the workflow and are not updated automatically.
+- The emulator and runn versions are pinned in the workflow and are not updated automatically. Dependabot does not cover them.
+- Update the emulator version (`AWS_EMULATOR_VERSION`) to the latest LTS at these times, not to follow every release:
+  - When a pull request adds an e2e step for a feature the pinned version does not support. Update it in the same pull request.
+  - Before a minor release of ecspresso.
+- The release pull request by tagpr also runs the e2e test, because it changes `version.go`. Its workflows wait for a manual approval on the pull request page, as the pull request is created by `github-actions[bot]`. Approve them before merging it.
+- Do not run the e2e test against an unpinned (latest) emulator. It fails for changes of the emulator that are unrelated to ecspresso.
 
 ### Testing requests to and responses from AWS APIs
 
