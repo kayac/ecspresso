@@ -339,22 +339,28 @@ func coloredDiff(src string) string {
 }
 
 func tdToTaskDefinitionInput(td *TaskDefinition, tdTags []types.Tag) *TaskDefinitionInput {
+	// Copy all fields that RegisterTaskDefinitionInput shares with
+	// types.TaskDefinition. A field missing here is dropped from diff and init.
+	// TestTdToTaskDefinitionInputFields fails when the SDK adds such a field.
 	tdi := &TaskDefinitionInput{
-		ContainerDefinitions:    td.ContainerDefinitions,
-		Cpu:                     td.Cpu,
-		EphemeralStorage:        td.EphemeralStorage,
-		ExecutionRoleArn:        td.ExecutionRoleArn,
-		Family:                  td.Family,
-		IpcMode:                 td.IpcMode,
-		Memory:                  td.Memory,
-		NetworkMode:             td.NetworkMode,
-		PlacementConstraints:    td.PlacementConstraints,
-		PidMode:                 td.PidMode,
-		RequiresCompatibilities: td.RequiresCompatibilities,
-		RuntimePlatform:         td.RuntimePlatform,
-		TaskRoleArn:             td.TaskRoleArn,
-		ProxyConfiguration:      td.ProxyConfiguration,
-		Volumes:                 td.Volumes,
+		ContainerDefinitions:          td.ContainerDefinitions,
+		Cpu:                           td.Cpu,
+		EnableFaultInjection:          td.EnableFaultInjection,
+		EphemeralStorage:              td.EphemeralStorage,
+		ExecutionRoleArn:              td.ExecutionRoleArn,
+		Family:                        td.Family,
+		InferenceAccelerators:         td.InferenceAccelerators,
+		IpcMode:                       td.IpcMode,
+		Memory:                        td.Memory,
+		NetworkMode:                   td.NetworkMode,
+		PlacementConstraints:          td.PlacementConstraints,
+		PidMode:                       td.PidMode,
+		RequiresCompatibilities:       td.RequiresCompatibilities,
+		RuntimePlatform:               td.RuntimePlatform,
+		TaskRoleArn:                   td.TaskRoleArn,
+		TrustedExecutionConfiguration: td.TrustedExecutionConfiguration,
+		ProxyConfiguration:            td.ProxyConfiguration,
+		Volumes:                       td.Volumes,
 	}
 	if len(tdTags) > 0 {
 		tdi.Tags = tdTags
