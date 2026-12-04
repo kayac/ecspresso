@@ -1,5 +1,8 @@
 # Changelog
 
+## [v3.0.2](https://github.com/kayac/ecspresso/compare/v3.0.1...v3.0.2) - 2026-12-04
+- Copy all shared fields of a task definition for diff and init by @fujiwara in https://github.com/kayac/ecspresso/pull/1167
+
 ## [v3.0.1](https://github.com/kayac/ecspresso/compare/v3.0.0...v3.0.1) - 2026-12-02
 - Update the versions in README and fix latest of the orb by @fujiwara in https://github.com/kayac/ecspresso/pull/1153
 - Fix the orb/promote target and use the orb 2.0.6 in README by @fujiwara in https://github.com/kayac/ecspresso/pull/1157
