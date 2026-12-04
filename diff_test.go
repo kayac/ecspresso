@@ -2,6 +2,7 @@ package ecspresso_test
 
 import (
 	"bytes"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ecs/types"
 	"github.com/fatih/color"
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 	"github.com/kayac/ecspresso/v3"
 )
 
@@ -922,4 +924,117 @@ func TestDiffServicesAvailabilityZoneRebalancing(t *testing.T) {
 			t.Errorf("diff does not contain %q:\n%s", want, b.String())
 		}
 	})
+}
+
+// nonZeroValue returns a non-zero value of the type for the fields of
+// a task definition.
+func nonZeroValue(t *testing.T, typ reflect.Type) reflect.Value {
+	t.Helper()
+	v := reflect.New(typ).Elem()
+	switch typ.Kind() {
+	case reflect.Pointer:
+		v.Set(reflect.New(typ.Elem()))
+	case reflect.Slice:
+		v.Set(reflect.MakeSlice(typ, 1, 1))
+	case reflect.String:
+		v.SetString("x")
+	default:
+		t.Fatalf("unsupported kind %s. add it to nonZeroValue", typ.Kind())
+	}
+	return v
+}
+
+// TestTdToTaskDefinitionInputFields makes sure that all fields
+// RegisterTaskDefinitionInput shares with types.TaskDefinition are copied.
+// It fails when the SDK adds such a field.
+func TestTdToTaskDefinitionInputFields(t *testing.T) {
+	tdType := reflect.TypeFor[ecspresso.TaskDefinition]()
+	inType := reflect.TypeFor[ecspresso.TaskDefinitionInput]()
+	td := &ecspresso.TaskDefinition{}
+	tdValue := reflect.ValueOf(td).Elem()
+	var shared []string
+	for _, f := range reflect.VisibleFields(inType) {
+		if !f.IsExported() {
+			continue
+		}
+		tf, ok := tdType.FieldByName(f.Name)
+		if !ok {
+			continue // input only (e.g. Tags)
+		}
+		if tf.Type != f.Type {
+			t.Errorf("%s has different types: %s in the input, %s in the task definition", f.Name, f.Type, tf.Type)
+			continue
+		}
+		tdValue.FieldByName(f.Name).Set(nonZeroValue(t, f.Type))
+		shared = append(shared, f.Name)
+	}
+	if len(shared) == 0 {
+		t.Fatal("no shared fields found")
+	}
+	in := ecspresso.TdToTaskDefinitionInput(td, nil)
+	inValue := reflect.ValueOf(in).Elem()
+	for _, name := range shared {
+		got := inValue.FieldByName(name).Interface()
+		want := tdValue.FieldByName(name).Interface()
+		if diff := cmp.Diff(want, got, cmpopts.IgnoreUnexported(
+			types.EphemeralStorage{}, types.RuntimePlatform{}, types.ProxyConfiguration{},
+			types.TrustedExecutionConfiguration{}, types.ContainerDefinition{},
+			types.InferenceAccelerator{}, types.TaskDefinitionPlacementConstraint{}, types.Volume{},
+		)); diff != "" {
+			t.Errorf("%s is not copied (-want +got):\n%s", name, diff)
+		}
+	}
+}
+
+func TestDiffTaskDefsEnableFaultInjection(t *testing.T) {
+	ctx := t.Context()
+	color.NoColor = true
+	newLocal := func(enable *bool) *ecspresso.TaskDefinitionInput {
+		return &ecspresso.TaskDefinitionInput{
+			Family:               aws.String("test"),
+			EnableFaultInjection: enable,
+		}
+	}
+	newRemote := func(enable *bool) *ecspresso.TaskDefinitionInput {
+		return ecspresso.TdToTaskDefinitionInput(&ecspresso.TaskDefinition{
+			Family:               aws.String("test"),
+			EnableFaultInjection: enable,
+			// DescribeTaskDefinition may return empty lists
+			InferenceAccelerators: []types.InferenceAccelerator{},
+		}, nil)
+	}
+	tests := []struct {
+		name     string
+		local    *bool
+		remote   *bool
+		wantDiff string
+	}{
+		{name: "both enabled", local: aws.Bool(true), remote: aws.Bool(true)},
+		{name: "both unset", local: nil, remote: nil},
+		{name: "removed from the file", local: nil, remote: aws.Bool(true), wantDiff: `-  "enableFaultInjection": true`},
+		{name: "added to the file", local: aws.Bool(true), remote: nil, wantDiff: `+  "enableFaultInjection": true`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b := new(bytes.Buffer)
+			opt := &ecspresso.DiffOption{}
+			opt.SetWriter(b)
+			changed, err := ecspresso.DiffTaskDefs(ctx, newLocal(tt.local), newRemote(tt.remote), "file", "remote", opt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tt.wantDiff == "" {
+				if changed {
+					t.Errorf("unexpected diff: %s", b.String())
+				}
+				return
+			}
+			if !changed {
+				t.Fatal("a diff is expected")
+			}
+			if !strings.Contains(b.String(), tt.wantDiff) {
+				t.Errorf("unexpected diff: %s, want to contain %q", b.String(), tt.wantDiff)
+			}
+		})
+	}
 }
