@@ -40,7 +40,7 @@ require (
 	github.com/itchyny/gojq v0.12.19
 	github.com/kayac/go-config v0.7.0
 	github.com/mattn/go-isatty v0.0.24
-	github.com/mattn/go-shellwords v1.0.14
+	github.com/mattn/go-shellwords v1.0.17
 	github.com/olekukonko/tablewriter v1.1.4
 	github.com/opencontainers/image-spec v1.1.1
 	github.com/samber/lo v1.53.0
