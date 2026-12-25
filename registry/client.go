@@ -278,7 +278,7 @@ func (c *Repository) HasPlatformImage(ctx context.Context, tagOrDigest, arch, os
 			return false, fmt.Errorf("manifest decode error: %w", err)
 		}
 		if p := manifest.Config.Platform; p != nil {
-			if match(arch, p.OS) && match(os, p.Architecture) {
+			if match(arch, p.Architecture) && match(os, p.OS) {
 				return true, nil
 			}
 		}
