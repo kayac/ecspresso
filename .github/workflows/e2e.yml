@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/versions.json
-      AWS_EMULATOR_VERSION: "1.0.343"
+      AWS_EMULATOR_VERSION: "1.0.1405"
       AWS_EMULATOR_KEY_FINGERPRINT: 98BCF336A3BE53B734E967C52E5BF49BD940F624
       # https://github.com/k1LoW/runn/releases
       RUNN_VERSION: v1.11.1

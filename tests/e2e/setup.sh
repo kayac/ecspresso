@@ -21,6 +21,10 @@ aws iam create-role --role-name "$name" --assume-role-policy-document '{
   "Version": "2012-10-17",
   "Statement": [{"Effect": "Allow", "Principal": {"Service": "ecs-tasks.amazonaws.com"}, "Action": "sts:AssumeRole"}]
 }' >/dev/null 2>&1 || true
+# The emulator enforces the policies of the task execution role, e.g. to create
+# a log stream.
+aws iam attach-role-policy --role-name "$name" \
+  --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
 
 account=$(aws sts get-caller-identity --query Account --output text)
 vpc=$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text)
