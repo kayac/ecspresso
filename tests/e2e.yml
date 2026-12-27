@@ -68,6 +68,15 @@ steps:
       current.exit_code == 0
       && fromJSON(current.stdout).revision > fromJSON(steps.revision_v1.stdout).revision
 
+  refresh:
+    desc: refresh redeploys the same task definition, and confirms that its service deployment is not rolled back
+    exec:
+      command: "{{ vars.awsenv }} AWS_ENDPOINT_URL={{ vars.endpoint }} {{ vars.ecspresso }} refresh --debug"
+    test: |
+      current.exit_code == 0
+      && current.stderr contains "waiting for service deployment"
+      && current.stderr contains "checking service deployment"
+
   rollback_without_deployment:
     desc: rollback fails when no deployment is in progress
     exec:
