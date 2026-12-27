@@ -118,7 +118,7 @@ func (d *App) Deploy(ctx context.Context, opt DeployOption) error {
 		return err
 	}
 
-	doWait, err := d.WaitFunc(sv, d.confirmPrimaryTD(tdArn), waitUntil(opt.WaitUntil))
+	doWait, err := d.WaitFunc(sv, d.confirmDeployment(tdArn), waitUntil(opt.WaitUntil))
 	if err != nil {
 		return err
 	}

@@ -508,7 +508,7 @@ For the CodeDeploy deployment controller:
 - `codedeploy:<lifecycle event>` (e.g., `codedeploy:AfterAllowTraffic`): Waits until the specified CodeDeploy lifecycle event completes.
 - Other values wait until the CodeDeploy deployment succeeds.
 
-In all cases, `ecspresso deploy` exits with a non-zero status when the deployment fails or is rolled back before the wait condition is met.
+In all cases, `ecspresso deploy` (and `ecspresso refresh`) exits with a non-zero status when the deployment fails or is rolled back before the wait condition is met. This also applies when the deployment keeps the task definition (e.g. `refresh` or `--skip-task-definition`) and the service is rolled back to the same task definition.
 
 `deployed` is the default of every command that waits for a service deployment: `deploy`, `refresh`, `rollback` (`stable` or `deployed`), `continue` and `wait` (`stable`, `deployed`, or `paused`). `scale` waits until the service becomes stable, because changing the desired count starts no service deployment.
 

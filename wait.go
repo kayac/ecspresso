@@ -225,6 +225,70 @@ func (d *App) confirmPrimaryTD(tdArn string) confirmFunc {
 	}
 }
 
+// serviceDeploymentPollInterval is the interval to poll a service deployment.
+var serviceDeploymentPollInterval = refreshInterval
+
+// rolledBackServiceDeploymentStatuses are the statuses of a service deployment
+// that ECS has rolled back, or is rolling back.
+var rolledBackServiceDeploymentStatuses = []types.ServiceDeploymentStatus{
+	types.ServiceDeploymentStatusRollbackRequested,
+	types.ServiceDeploymentStatusRollbackInProgress,
+	types.ServiceDeploymentStatusRollbackSuccessful,
+	types.ServiceDeploymentStatusRollbackFailed,
+}
+
+// confirmDeployment confirms that the deployment started by deploy is not
+// rolled back, and that the task definition is deployed.
+//
+// confirmPrimaryTD alone cannot detect a rollback when the deployment keeps the
+// task definition (refresh, --skip-task-definition, --revision pointing at the
+// current revision, or a change of the service attributes only), because the
+// service is rolled back to the same task definition.
+func (d *App) confirmDeployment(tdArn string) confirmFunc {
+	confirmTD := d.confirmPrimaryTD(tdArn)
+	return func(ctx context.Context) error {
+		if err := d.confirmNotRolledBack(ctx); err != nil {
+			return err
+		}
+		return confirmTD(ctx)
+	}
+}
+
+// confirmNotRolledBack returns an error when the latest service deployment
+// created by this command has been rolled back. It returns nil when the command
+// has created no service deployment (e.g. it changed only the desired count).
+func (d *App) confirmNotRolledBack(ctx context.Context) error {
+	out, err := d.ecs.ListServiceDeployments(ctx, &ecs.ListServiceDeploymentsInput{
+		Cluster:   &d.Cluster,
+		Service:   &d.Service,
+		CreatedAt: &types.CreatedAt{After: aws.Time(d.startedAt)},
+	})
+	if err != nil {
+		return fmt.Errorf("failed to list service deployments: %w", err)
+	}
+	var latest *types.ServiceDeploymentBrief
+	for i, sd := range out.ServiceDeployments {
+		if sd.CreatedAt == nil || !sd.CreatedAt.After(d.startedAt) {
+			continue
+		}
+		if latest == nil || sd.CreatedAt.After(*latest.CreatedAt) {
+			latest = &out.ServiceDeployments[i]
+		}
+	}
+	if latest == nil {
+		d.LogDebug("no service deployment created by this command is found")
+		return nil
+	}
+	d.LogDebug("checking service deployment %s %s", arnToName(aws.ToString(latest.ServiceDeploymentArn)), latest.Status)
+	if !slices.Contains(rolledBackServiceDeploymentStatuses, latest.Status) {
+		return nil
+	}
+	if reason := aws.ToString(latest.StatusReason); reason != "" {
+		return fmt.Errorf("service deployment has been rolled back: %s (%s)", latest.Status, reason)
+	}
+	return fmt.Errorf("service deployment has been rolled back: %s", latest.Status)
+}
+
 type WaitOption struct {
 	WaitUntil string `aliases:"until" help:"Choose whether to wait for service stable, the deployment finishes, or a lifecycle hook pauses. (stable|deployed|paused)" default:"deployed" enum:"stable,deployed,paused"`
 }
@@ -487,7 +551,7 @@ func (d *App) waitServiceDeployment(ctx context.Context, knownDeploymentArn stri
 		}
 	}
 
-	tick := time.NewTicker(refreshInterval)
+	tick := time.NewTicker(serviceDeploymentPollInterval)
 	defer tick.Stop()
 	st := &showState{lastEventAt: time.Now()}
 	var prevStatus types.ServiceDeploymentStatus
@@ -510,7 +574,9 @@ func (d *App) waitServiceDeployment(ctx context.Context, knownDeploymentArn stri
 			return fmt.Errorf("failed to describe service deployments: %w", err)
 		}
 		if len(resp.ServiceDeployments) == 0 {
-			return fmt.Errorf("service deployment not found: %s: %w", deploymentArn, ErrNotFound)
+			// Do not wrap ErrNotFound. The deployment has been found already,
+			// so the callers must not treat it as nothing to wait for.
+			return fmt.Errorf("service deployment not found: %s", deploymentArn)
 		}
 		dp := resp.ServiceDeployments[0]
 

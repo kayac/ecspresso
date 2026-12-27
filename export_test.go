@@ -152,6 +152,26 @@ func SetTaskPollInterval(t interface{ Cleanup(func()) }, d time.Duration) {
 	t.Cleanup(func() { taskPollInterval = orig })
 }
 
+// SetServiceDeploymentPollInterval overrides the service deployment polling
+// interval until the test ends.
+func SetServiceDeploymentPollInterval(t interface{ Cleanup(func()) }, d time.Duration) {
+	orig := serviceDeploymentPollInterval
+	serviceDeploymentPollInterval = d
+	t.Cleanup(func() { serviceDeploymentPollInterval = orig })
+}
+
+// ConfirmDeployment runs the confirmation of deploy after the wait, as if the
+// command had started at startedAt.
+func (d *App) ConfirmDeployment(ctx context.Context, tdArn string, startedAt time.Time) error {
+	d.startedAt = startedAt
+	return d.confirmDeployment(tdArn)(ctx)
+}
+
+// WaitServiceDeployment waits for the known service deployment to finish.
+func (d *App) WaitServiceDeployment(ctx context.Context, deploymentArn string) error {
+	return d.waitServiceDeployment(ctx, deploymentArn, nil)
+}
+
 func (d *App) RollbackTargetOfServiceDeployment(ctx context.Context, dp *types.ServiceDeployment) (string, error) {
 	return d.rollbackTargetOfServiceDeployment(ctx, dp)
 }
