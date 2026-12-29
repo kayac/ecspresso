@@ -853,7 +853,6 @@ func (d *App) WaitForCodeDeployLifecycle(targetLifecycleEvent string) waitFunc {
 		t := time.NewTicker(refreshInterval)
 		defer t.Stop()
 		lifecycle2Status := map[string]cdTypes.LifecycleEventStatus{}
-		targetEventFound := false
 
 		for {
 			select {
@@ -874,44 +873,104 @@ func (d *App) WaitForCodeDeployLifecycle(targetLifecycleEvent string) waitFunc {
 			dep := target.DeploymentTarget
 			d.LogDebug("deployment target status: %s", dep.EcsTarget.Status)
 
-			// Check lifecycle events
+			// Log changes of lifecycle events
 			for _, ev := range dep.EcsTarget.LifecycleEvents {
-				lifecycleEvent := *ev.LifecycleEventName
+				lifecycleEvent := aws.ToString(ev.LifecycleEventName)
 				if lifecycle2Status[lifecycleEvent] != ev.Status {
 					if ev.Status != cdTypes.LifecycleEventStatusPending {
 						d.LogInfo("lifecycle event status", "event", lifecycleEvent, "status", string(ev.Status))
 					}
 					lifecycle2Status[lifecycleEvent] = ev.Status
 				}
-
-				if lifecycleEvent == targetLifecycleEvent {
-					targetEventFound = true
-					switch ev.Status {
-					case cdTypes.LifecycleEventStatusSucceeded:
-						d.LogInfo("lifecycle event completed", "event", targetLifecycleEvent)
-						return nil
-					case cdTypes.LifecycleEventStatusFailed:
-						return fmt.Errorf("lifecycle event %s failed", targetLifecycleEvent)
-					case cdTypes.LifecycleEventStatusSkipped:
-						d.LogInfo("lifecycle event skipped", "event", targetLifecycleEvent)
-						return nil
-					default:
-						// NOP for "Pending", "InProgress", and "Unknown"
-						d.LogDebug("Lifecycle event %s is ignored", ev.Status)
-					}
-				}
 			}
 
-			// Check deployment status
-			if dep.EcsTarget.Status != cdTypes.TargetStatusInProgress {
-				if !targetEventFound {
-					return fmt.Errorf("lifecycle event %s not found in deployment", targetLifecycleEvent)
-				}
-				d.LogInfo("deployment completed, lifecycle event incomplete", "event", targetLifecycleEvent)
+			result, err := evaluateCodeDeployLifecycle(dep.EcsTarget, targetLifecycleEvent)
+			if err != nil {
+				return err
+			}
+			switch result {
+			case codeDeployLifecycleSucceeded:
+				d.LogInfo("lifecycle event completed", "event", targetLifecycleEvent)
+				return nil
+			case codeDeployLifecycleSkipped:
+				d.LogInfo("lifecycle event skipped", "event", targetLifecycleEvent)
+				return nil
+			case codeDeployLifecycleDeploymentDone:
+				d.LogInfo("deployment completed, lifecycle event incomplete", "event", targetLifecycleEvent, "target_status", string(dep.EcsTarget.Status))
 				return nil
 			}
 		}
 	}
+}
+
+type codeDeployLifecycleResult int
+
+const (
+	codeDeployLifecycleContinue codeDeployLifecycleResult = iota
+	codeDeployLifecycleSucceeded
+	codeDeployLifecycleSkipped
+	codeDeployLifecycleDeploymentDone
+)
+
+// evaluateCodeDeployLifecycle decides whether waiting for the lifecycle event
+// of the CodeDeploy deployment target can stop.
+//
+// A lifecycle event becomes Skipped when the deployment fails or is stopped
+// before it runs. Whether an event can be Skipped in a successful deployment
+// is not documented, so a skipped event is a failure only when the deployment
+// has failed: another lifecycle event or the target itself is Failed.
+func evaluateCodeDeployLifecycle(target *cdTypes.ECSTarget, event string) (codeDeployLifecycleResult, error) {
+	if target == nil {
+		return codeDeployLifecycleContinue, nil
+	}
+	failed := target.Status == cdTypes.TargetStatusFailed
+	var failedEvent string
+	for _, ev := range target.LifecycleEvents {
+		if ev.Status == cdTypes.LifecycleEventStatusFailed {
+			failed = true
+			failedEvent = aws.ToString(ev.LifecycleEventName)
+			break
+		}
+	}
+	failedError := func() error {
+		if failedEvent != "" {
+			return fmt.Errorf("lifecycle event %s is not completed: lifecycle event %s failed", event, failedEvent)
+		}
+		return fmt.Errorf("lifecycle event %s is not completed: deployment target %s", event, target.Status)
+	}
+
+	found := false
+	for _, ev := range target.LifecycleEvents {
+		if aws.ToString(ev.LifecycleEventName) != event {
+			continue
+		}
+		found = true
+		switch ev.Status {
+		case cdTypes.LifecycleEventStatusSucceeded:
+			return codeDeployLifecycleSucceeded, nil
+		case cdTypes.LifecycleEventStatusFailed:
+			return codeDeployLifecycleContinue, fmt.Errorf("lifecycle event %s failed", event)
+		case cdTypes.LifecycleEventStatusSkipped:
+			if failed {
+				return codeDeployLifecycleContinue, failedError()
+			}
+			return codeDeployLifecycleSkipped, nil
+		}
+	}
+
+	switch target.Status {
+	case cdTypes.TargetStatusPending, cdTypes.TargetStatusInProgress:
+		return codeDeployLifecycleContinue, nil
+	}
+	if !found {
+		return codeDeployLifecycleContinue, fmt.Errorf("lifecycle event %s not found in deployment", event)
+	}
+	switch target.Status {
+	case cdTypes.TargetStatusSucceeded, cdTypes.TargetStatusReady:
+		// Ready: the replacement is waiting for the traffic to be rerouted.
+		return codeDeployLifecycleDeploymentDone, nil
+	}
+	return codeDeployLifecycleContinue, failedError()
 }
 
 type showState struct {

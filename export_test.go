@@ -46,6 +46,7 @@ var (
 	LifecycleStageIndex                  = lifecycleStageIndex
 	ValidateLifecycleStageSupported      = validateLifecycleStageSupported
 	EvaluateDeploymentStatus             = evaluateDeploymentStatus
+	EvaluateCodeDeployLifecycle          = evaluateCodeDeployLifecycle
 	PausedHookIDs                        = pausedHookIDs
 	EarlySuccessCriteriaOf               = earlySuccessCriteriaOf
 	EarlySuccessCriteriaCompletedMessage = earlySuccessCriteriaCompletedMessage
@@ -65,11 +66,17 @@ func (sv *Service) EarlySuccessCriteriaEnabled() bool {
 
 type WaitDeploymentResult = waitDeploymentResult
 type WaitUntil = waitUntil
+type CodeDeployLifecycleResult = codeDeployLifecycleResult
 
 const (
 	WaitDeploymentContinue  = waitDeploymentContinue
 	WaitDeploymentCompleted = waitDeploymentCompleted
 	WaitDeploymentDone      = waitDeploymentDone
+
+	CodeDeployLifecycleContinue       = codeDeployLifecycleContinue
+	CodeDeployLifecycleSucceeded      = codeDeployLifecycleSucceeded
+	CodeDeployLifecycleSkipped        = codeDeployLifecycleSkipped
+	CodeDeployLifecycleDeploymentDone = codeDeployLifecycleDeploymentDone
 )
 
 func (d *App) DeploymentPaused(dp *types.ServiceDeployment) bool {

@@ -509,7 +509,7 @@ For the ECS deployment controller (also used when `deploymentController` is not 
 - `ecs:<lifecycle stage>` (e.g., `ecs:BAKE_TIME`): Waits until the deployment reaches the specified [deployment lifecycle stage](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/blue-green-deployment-how-it-works.html#blue-green-deployment-stages). This is useful to finish a CI job without waiting for a long bake time. Requires a traffic shifting deployment strategy (e.g., `BLUE_GREEN`). Note that if a pause lifecycle hook is configured at an earlier stage, the wait continues until the deployment is resumed by `ecspresso continue` (or times out).
 
 For the CodeDeploy deployment controller:
-- `codedeploy:<lifecycle event>` (e.g., `codedeploy:AfterAllowTraffic`): Waits until the specified CodeDeploy lifecycle event completes.
+- `codedeploy:<lifecycle event>` (e.g., `codedeploy:AfterAllowTraffic`): Waits until the specified CodeDeploy lifecycle event completes. When the event is skipped, the wait ends successfully unless the deployment has failed (another lifecycle event or the deployment target is `Failed`).
 - Other values wait until the CodeDeploy deployment succeeds.
 
 In all cases, `ecspresso deploy` (and `ecspresso refresh`) exits with a non-zero status when the deployment fails or is rolled back before the wait condition is met. This also applies when the deployment keeps the task definition (e.g. `refresh` or `--skip-task-definition`) and the service is rolled back to the same task definition.
