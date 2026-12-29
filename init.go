@@ -1,6 +1,7 @@
 package ecspresso
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -202,12 +203,9 @@ func (d *App) initServiceDefinition(ctx context.Context, sv *Service, opt InitOp
 	if b, err := MarshalJSONForAPI(sv, "del(.runningCount, .pendingCount)"); err != nil {
 		return nil, "", fmt.Errorf("unable to marshal service definition to JSON: %w", err)
 	} else {
-		if opt.Jsonnet {
-			out, err := toJsonnetString(string(b), conf.ServiceDefinitionPath)
-			if err != nil {
-				return nil, "", fmt.Errorf("unable to format service definition as Jsonnet: %w", err)
-			}
-			b = []byte(out)
+		b, err := formatInitDefinition(b, conf.ServiceDefinitionPath, opt.Jsonnet)
+		if err != nil {
+			return nil, "", fmt.Errorf("unable to format service definition: %w", err)
 		}
 		d.LogInfo("saving service definition", "service_arn", svArn, "path", conf.ServiceDefinitionPath)
 		if err := d.saveFile(conf.ServiceDefinitionPath, b, CreateFileMode, opt.ForceOverwrite); err != nil {
@@ -231,12 +229,9 @@ func (d *App) initTaskDefinition(ctx context.Context, opt InitOption, tdArn stri
 	if b, err := MarshalJSONForAPI(td); err != nil {
 		return nil, fmt.Errorf("unable to marshal task definition to JSON: %w", err)
 	} else {
-		if opt.Jsonnet {
-			out, err := toJsonnetString(string(b), conf.TaskDefinitionPath)
-			if err != nil {
-				return nil, fmt.Errorf("unable to format task definition as Jsonnet: %w", err)
-			}
-			b = []byte(out)
+		b, err := formatInitDefinition(b, conf.TaskDefinitionPath, opt.Jsonnet)
+		if err != nil {
+			return nil, fmt.Errorf("unable to format task definition: %w", err)
 		}
 		d.LogInfo("saving task definition", "task_definition", tdArn, "path", conf.TaskDefinitionPath)
 		if err := d.saveFile(conf.TaskDefinitionPath, b, CreateFileMode, opt.ForceOverwrite); err != nil {
@@ -272,6 +267,29 @@ func treatmentServiceDefinition(sv *Service) {
 		sv.DeploymentConfiguration = nil
 		sv.LoadBalancers = nil
 	}
+}
+
+// formatInitDefinition formats a definition marshaled into JSON for a file
+// written by init. The definition files are rendered as templates when they
+// are loaded, so it escapes "{{" in the values read from AWS (e.g. the tag
+// option of a log driver "{{.ID}}") to read them back as they are.
+func formatInitDefinition(b []byte, path string, toJsonnet bool) ([]byte, error) {
+	b = escapeTemplateDelims(b)
+	if !toJsonnet {
+		return b, nil
+	}
+	out, err := toJsonnetString(string(b), path)
+	if err != nil {
+		return nil, fmt.Errorf("unable to format as Jsonnet: %w", err)
+	}
+	return []byte(out), nil
+}
+
+// escapeTemplateDelims rewrites each "{{" in b into an action that outputs
+// "{{", so that rendering the result as a template gives back b.
+// The action has no double quotes, to keep it valid in a JSON string.
+func escapeTemplateDelims(b []byte) []byte {
+	return bytes.ReplaceAll(b, []byte("{{"), []byte("{{`{{`}}"))
 }
 
 func (d *App) saveFile(path string, b []byte, mode os.FileMode, force bool) error {

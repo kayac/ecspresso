@@ -44,12 +44,9 @@ func (d *App) initExpressGatewayService(ctx context.Context, sv *Service, opt In
 	if err != nil {
 		return nil, nil, fmt.Errorf("unable to marshal express gateway service to JSON: %w", err)
 	}
-	if opt.Jsonnet {
-		out, err := toJsonnetString(string(b), conf.ExpressDefinitionPath)
-		if err != nil {
-			return nil, nil, fmt.Errorf("unable to format express gateway service as Jsonnet: %w", err)
-		}
-		b = []byte(out)
+	b, err = formatInitDefinition(b, conf.ExpressDefinitionPath, opt.Jsonnet)
+	if err != nil {
+		return nil, nil, fmt.Errorf("unable to format express gateway service: %w", err)
 	}
 	d.LogInfo("saving express gateway service", "service", aws.ToString(ex.ServiceName), "path", conf.ExpressDefinitionPath)
 	if err := d.saveFile(conf.ExpressDefinitionPath, b, CreateFileMode, opt.ForceOverwrite); err != nil {
