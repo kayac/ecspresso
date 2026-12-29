@@ -289,8 +289,11 @@ func formatInitDefinition(b []byte, path string, toJsonnet bool) ([]byte, error)
 // "{{", so that rendering the result as a template gives back b.
 // The action has no double quotes, to keep it valid in a JSON string.
 func escapeTemplateDelims(b []byte) []byte {
-	return bytes.ReplaceAll(b, []byte("{{"), []byte("{{`{{`}}"))
+	return bytes.ReplaceAll(b, []byte("{{"), []byte(templateDelimEscape))
 }
+
+// templateDelimEscape is a template action that outputs "{{".
+const templateDelimEscape = "{{`{{`}}"
 
 func (d *App) saveFile(path string, b []byte, mode os.FileMode, force bool) error {
 	if _, err := os.Stat(path); err == nil && !force {
