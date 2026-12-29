@@ -12,6 +12,9 @@
           "value": "{{ env `E2E_MESSAGE` `v1` }}"
         }
       ],
+      "dockerLabels": {
+        "e2e.template": "{{`{{.Name}}`}}"
+      },
       "essential": true,
       "image": "public.ecr.aws/docker/library/busybox:stable",
       "logConfiguration": {

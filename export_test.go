@@ -31,6 +31,7 @@ var (
 	ArnToName               = arnToName
 	NewVerifyState          = newVerifyState
 	Map2str                 = map2str
+	FormatInitDefinition    = formatInitDefinition
 	DiffServices            = diffServices
 	DiffTaskDefs            = diffTaskDefs
 	TdToTaskDefinitionInput = tdToTaskDefinitionInput
