@@ -26,30 +26,65 @@ commands:
       - run:
           name: "Install ecspresso"
           shell: bash
+          environment:
+            INPUT_VERSION: "<< parameters.version >>"
+            INPUT_VERSION_FILE: "<< parameters.version-file >>"
+            INPUT_OS: "<< parameters.os >>"
+            INPUT_ARCH: "<< parameters.arch >>"
           command: |
             set -euo pipefail
-            VERSION="<< parameters.version >>"
-            if [ -n "<< parameters.version-file >>" ]; then
-              VERSION="v$(cat << parameters.version-file >>)"
+
+            if [[ ! "${INPUT_OS}" =~ ^[a-z]+$ || ! "${INPUT_ARCH}" =~ ^[a-z0-9]+$ ]]; then
+              echo "Invalid os or arch: ${INPUT_OS} ${INPUT_ARCH}" >&2
+              exit 1
             fi
-            DOWNLOAD_OS="<< parameters.os >>"
-            DOWNLOAD_ARCH="<< parameters.arch >>"
-            if [ "${VERSION}" = "latest" ]; then
-              DOWNLOAD_URL=$(curl -sSf --retry 3 https://api.github.com/repos/kayac/ecspresso/releases/latest | jq --arg arch ${DOWNLOAD_OS}.${DOWNLOAD_ARCH}. -r '.assets[].browser_download_url|select(match($arch))')
+
+            VERSION="${INPUT_VERSION}"
+            if [[ -n "${INPUT_VERSION_FILE}" ]]; then
+              RAW_VERSION="$(tr -d '[:space:]' < "${INPUT_VERSION_FILE}")"
+              VERSION="v${RAW_VERSION#v}"
+            fi
+
+            if [[ "${VERSION}" == "latest" ]]; then
+              VERSION=$(curl -sSf --retry 3 https://api.github.com/repos/kayac/ecspresso/releases/latest \
+                | jq --arg matcher "${INPUT_OS}.${INPUT_ARCH}." -r '
+                    select(any(.assets[]?; .name | test($matcher)))
+                    | .tag_name // empty')
+              if [[ -z "${VERSION}" ]]; then
+                echo "No matching release found for ${INPUT_OS}/${INPUT_ARCH}" >&2
+                exit 1
+              fi
+            fi
+
+            if [[ ! "${VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "Invalid version: ${VERSION}" >&2
+              exit 1
+            fi
+
+            BASE_URL="https://github.com/kayac/ecspresso/releases/download/${VERSION}"
+            ARCHIVE="ecspresso_${VERSION#v}_${INPUT_OS}_${INPUT_ARCH}.tar.gz"
+            echo "DOWNLOAD_URL=${BASE_URL}/${ARCHIVE}"
+
+            WORKDIR="$(mktemp -d)"
+            trap 'rm -rf "${WORKDIR}"' EXIT
+            cd "${WORKDIR}"
+            curl -sSfL --retry 3 -o "${ARCHIVE}" "${BASE_URL}/${ARCHIVE}"
+            curl -sSfL --retry 3 -o checksums.txt "${BASE_URL}/checksums.txt"
+
+            awk -v f="${ARCHIVE}" '$2 == f' checksums.txt > "${ARCHIVE}.sha256"
+            if [[ ! -s "${ARCHIVE}.sha256" ]]; then
+              echo "${ARCHIVE} is not listed in checksums.txt" >&2
+              exit 1
+            fi
+            if command -v sha256sum > /dev/null; then
+              sha256sum -c "${ARCHIVE}.sha256"
             else
-              DOWNLOAD_URL=https://github.com/kayac/ecspresso/releases/download/${VERSION}/ecspresso_${VERSION:1}_${DOWNLOAD_OS}_${DOWNLOAD_ARCH}.tar.gz
+              shasum -a 256 -c "${ARCHIVE}.sha256"
             fi
-            cd /tmp
-            curl -sSfLO --retry 3 ${DOWNLOAD_URL}
-            if [[ "${DOWNLOAD_URL}" =~ \.tar\.gz$ ]]; then
-              FILENAME=$(basename $DOWNLOAD_URL .tar.gz)
-              tar xzvf ${FILENAME}.tar.gz
-              sudo install ecspresso /usr/local/bin/ecspresso
-            elif [[ "${DOWNLOAD_URL}" =~ \.zip$ ]]; then
-              FILENAME=$(basename $DOWNLOAD_URL .zip)
-              unzip ${FILENAME}.zip
-              sudo install ${FILENAME} /usr/local/bin/ecspresso
-            fi
+
+            tar xzf "${ARCHIVE}"
+            sudo install ecspresso /usr/local/bin/ecspresso
+            /usr/local/bin/ecspresso version
 
 examples:
   install_ecspresso:
