@@ -46,7 +46,7 @@ func newConfigLoader(extStr, extCode map[string]string) *configLoader {
 		vm.ExtCode(k, v)
 	}
 	for _, f := range DefaultJsonnetNativeFuncs() {
-		vm.NativeFunction(f)
+		vm.NativeFunction(templateSafeNativeFunction(f))
 	}
 	return &configLoader{
 		Loader: goConfig.New(),
@@ -155,7 +155,7 @@ func (l *configLoader) Load(ctx context.Context, path string, version string, pr
 		return nil, err
 	}
 	for _, f := range pre.jsonnetNativeFuncs {
-		l.VM.NativeFunction(f)
+		l.VM.NativeFunction(templateSafeNativeFunction(f))
 	}
 	for _, f := range pre.templateFuncs {
 		l.Funcs(f)

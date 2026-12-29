@@ -410,6 +410,8 @@ ecspresso uses the [text/template standard package in Go](https://pkg.go.dev/tex
 
 When using Jsonnet, ecspresso first renders the Jsonnet files and then parses them as text/template. As a result, template functions can only render string values using "{{ ... }}", since the template function syntax {{ }} conflicts with Jsonnet syntax. To render non-string values, consider using [Jsonnet functions](#jsonnet-functions) instead.
 
+The values returned by Jsonnet functions are not rendered as templates. A value that contains `{{` (e.g. an SSM parameter) is kept as it is.
+
 To write `{{` as it is (e.g. the `tag` option of a log driver `{{.ID}}`), output it as a raw string in an action: ``{{`{{.ID}}`}}``. `ecspresso init` writes `{{` in the values read from AWS in this form, so that the generated files are read back as the same values.
 
 By default, ecspresso provides the following as template functions.
