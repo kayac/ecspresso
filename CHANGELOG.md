@@ -1,5 +1,17 @@
 # Changelog
 
+## [v3.0.2](https://github.com/kayac/ecspresso/compare/v3.0.1...v3.0.2) - 2027-01-02
+- Copy all shared fields of a task definition for diff and init by @fujiwara in https://github.com/kayac/ecspresso/pull/1167
+- Bump github.com/klauspost/compress from 1.19.2 to 1.20.2 by @dependabot[bot] in https://github.com/kayac/ecspresso/pull/1173
+- Fix swapped arch and OS when matching config.platform by @kamadakohei in https://github.com/kayac/ecspresso/pull/1174
+- Fail deploy when the service is rolled back to the same task definition by @fujiwara in https://github.com/kayac/ecspresso/pull/1175
+- Escape template delimiters in the definitions written by init by @fujiwara in https://github.com/kayac/ecspresso/pull/1182
+- Verify the checksum of the archive in the orb install command by @fujiwara in https://github.com/kayac/ecspresso/pull/1183
+- Do not render the results of Jsonnet native functions as templates by @fujiwara in https://github.com/kayac/ecspresso/pull/1184
+- Fail deploy when the CodeDeploy deployment fails before the awaited lifecycle event by @fujiwara in https://github.com/kayac/ecspresso/pull/1177
+- Update dependencies by @fujiwara in https://github.com/kayac/ecspresso/pull/1186
+- Add a security policy and the v4 plan by @fujiwara in https://github.com/kayac/ecspresso/pull/1185
+
 ## [v3.0.1](https://github.com/kayac/ecspresso/compare/v3.0.0...v3.0.1) - 2026-12-02
 - Update the versions in README and fix latest of the orb by @fujiwara in https://github.com/kayac/ecspresso/pull/1153
 - Fix the orb/promote target and use the orb 2.0.6 in README by @fujiwara in https://github.com/kayac/ecspresso/pull/1157
